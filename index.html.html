@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ja" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextTask - モダンToDoアプリケーション</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        /* Custom scrollbar for beautiful lists */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        /* Card hover transition effects */
+        .task-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .task-card:hover {
+            transform: translateY(-2px);
+        }
+        /* Strikethrough custom animation */
+        .strike-through {
+            position: relative;
+        }
+        .strike-through::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 100%;
+            height: 2px;
+            background: currentColor;
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease-in-out;
+        }
+        .completed .strike-through::after {
+            transform: scaleX(1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- Header/Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-brand-500 to-indigo-600 text-white p-2.5 rounded-xl shadow-md shadow-brand-500/20">
+                    <i class="fa-solid fa-list-check text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-brand-600 to-indigo-600 dark:from-brand-400 dark:to-indigo-400 bg-clip-text text-transparent">NextTask</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">スマートなタスク管理</p>
+                </div>
+            </div>
+            
+            <!-- Quick Actions (Theme toggle, Statistics) -->
+            <div class="flex items-center gap-2">
+                <button id="themeToggle" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-all active:scale-95" aria-label="テーマの切り替え">
+                    <i class="fa-solid fa-sun text-lg block dark:hidden"></i>
+                    <i class="fa-solid fa-moon text-lg hidden dark:block"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 md:py-10 flex flex-col gap-6">
+        
+        <!-- Statistics & Dashboard section -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                <!-- Circular/Linear Progress Info -->
+                <div class="md:col-span-2 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">本日の進捗状況</h2>
+                        <span id="progressPercentage" class="text-2xl font-bold text-brand-600 dark:text-brand-400">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-700 h-3 rounded-full overflow-hidden">
+                        <div id="progressBar" class="bg-gradient-to-r from-brand-500 to-indigo-600 h-full w-0 transition-all duration-500 ease-out rounded-full"></div>
+                    </div>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">継続は力なり！タスクを完了させて進捗を進めましょう。</p>
+                </div>
+                
+                <!-- Stat Counts -->
+                <div class="grid grid-cols-2 gap-4 text-center md:border-l border-slate-150 dark:border-slate-700 md:pl-6">
+                    <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl">
+                        <span class="block text-xs text-slate-400 dark:text-slate-500 font-medium">全タスク</span>
+                        <span id="totalCount" class="text-2xl font-bold text-slate-700 dark:text-slate-200">0</span>
+                    </div>
+                    <div class="bg-brand-50/50 dark:bg-brand-950/20 p-3 rounded-xl">
+                        <span class="block text-xs text-slate-400 dark:text-slate-500 font-medium">完了済み</span>
+                        <span id="completedCount" class="text-2xl font-bold text-brand-600 dark:text-brand-400">0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Add Task Form Card -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl p-5 md:p-6 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors">
+            <h2 class="text-md font-semibold mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-circle-plus text-brand-500"></i>新規タスクを追加
+            </h2>
+            <form id="taskForm" class="space-y-4" onsubmit="event.preventDefault();">
+                <!-- Text Input -->
+                <div class="relative">
+                    <input type="text" id="taskInput" required placeholder="何を行いますか？（例: 企画書の作成）"
+                        class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-500 transition-all text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm md:text-base">
+                </div>
+
+                <!-- Attributes Row (Responsive Grid) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- Priority selection -->
+                    <div>
+                        <label for="prioritySelect" class="block text-xs font-semibold text-slate-400 dark:text-slate-500 mb-1.5">優先度</label>
+                        <select id="prioritySelect" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-700 dark:text-slate-300">
+                            <option value="low">🟢 低 (Low)</option>
+                            <option value="medium" selected>🟡 中 (Medium)</option>
+                            <option value="high">🔴 高 (High)</option>
+                        </select>
+                    </div>
+
+                    <!-- Category selection -->
+                    <div>
+                        <label for="categorySelect" class="block text-xs font-semibold text-slate-400 dark:text-slate-500 mb-1.5">カテゴリ</label>
+                        <select id="categorySelect" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-700 dark:text-slate-300">
+                            <option value="work">💼 仕事 / 学業</option>
+                            <option value="personal">🏠 プライベート</option>
+                            <option value="shopping">🛒 買い物</option>
+                            <option value="other">📝 その他</option>
+                        </select>
+                    </div>
+
+                    <!-- Due date input -->
+                    <div>
+                        <label for="dueDateInput" class="block text-xs font-semibold text-slate-400 dark:text-slate-500 mb-1.5">期限日 (任意)</label>
+                        <input type="date" id="dueDateInput" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-700 dark:text-slate-300">
+                    </div>
+                </div>
+
+                <!-- Form Submit Button -->
+                <div class="flex justify-end pt-2">
+                    <button type="button" onclick="addTaskFromUI()" class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-medium rounded-xl shadow-lg shadow-brand-500/10 active:scale-95 transition-all text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus text-xs"></i>タスクを追加する
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Task Control & Filters -->
+        <section class="flex flex-col gap-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <!-- Filters Tabs -->
+                <div class="flex p-1 bg-slate-200/60 dark:bg-slate-800/60 rounded-xl w-full sm:w-auto overflow-x-auto">
+                    <button onclick="changeFilter('all')" id="filter-all" class="filter-tab flex-1 sm:flex-none px-4 py-2 text-xs md:text-sm font-semibold rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm transition-all">
+                        すべて
+                    </button>
+                    <button onclick="changeFilter('pending')" id="filter-pending" class="filter-tab flex-1 sm:flex-none px-4 py-2 text-xs md:text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all">
+                        未完了
+                    </button>
+                    <button onclick="changeFilter('completed')" id="filter-completed" class="filter-tab flex-1 sm:flex-none px-4 py-2 text-xs md:text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all">
+                        完了
+                    </button>
+                </div>
+
+                <!-- Sort & Bulk Actions -->
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <div class="relative flex items-center">
+                        <select id="sortSelect" onchange="changeSort(this.value)" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-700 dark:text-slate-300">
+                            <option value="newest">🆕 作成日（新しい順）</option>
+                            <option value="oldest">⏳ 作成日（古い順）</option>
+                            <option value="priority">🔥 優先度の高い順</option>
+                            <option value="dueDate">📅 期限が近い順</option>
+                        </select>
+                    </div>
+
+                    <button onclick="showClearConfirmModal()" class="px-3 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-950/35 text-red-600 dark:text-red-400 border border-red-150 dark:border-red-900/50 text-xs md:text-sm font-semibold rounded-xl transition-all flex items-center gap-1.5" title="完了したタスクを一括削除">
+                        <i class="fa-solid fa-circle-minus"></i>
+                        <span class="hidden md:inline">完了済み一括削除</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Task List Container -->
+        <section class="space-y-3" id="taskListContainer">
+            <!-- Dynamic task items will go here -->
+        </section>
+
+        <!-- Elegant Empty State -->
+        <section id="emptyState" class="hidden flex-col items-center justify-center text-center py-16 px-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm transition-colors">
+            <div class="bg-slate-100 dark:bg-slate-950 text-slate-400 dark:text-slate-600 w-16 h-16 rounded-full flex items-center justify-center mb-4 text-2xl">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-600 dark:text-slate-300 mb-1">表示できるタスクがありません</h3>
+            <p class="text-sm text-slate-400 dark:text-slate-500 max-w-xs">フィルター条件を変えるか、新しくToDoタスクを入力・追加してください！</p>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors">
+        <div class="max-w-4xl mx-auto px-4 text-center">
+            <p class="text-xs text-slate-400 dark:text-slate-500">© 2026 NextTask. All rights reserved. Created with Elegance.</p>
+        </div>
+    </footer>
+
+    <!-- Custom Modal Dialog (Safe replacement for confirm()) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transform scale-95 transition-transform duration-300 border border-slate-100 dark:border-slate-700">
+            <div class="flex items-start gap-4 mb-4">
+                <div class="bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 p-3 rounded-full">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">完了したタスクを削除しますか？</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">この操作は元に戻せません。完了マークのついたすべてのタスクを永久に削除します。</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                    キャンセル
+                </button>
+                <button onclick="confirmClearCompleted()" class="px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md shadow-red-500/10 transition-colors">
+                    完全に削除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notifications Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // State Management
+        let tasks = [];
+        let currentFilter = 'all'; // 'all' | 'pending' | 'completed'
+        let currentSort = 'newest'; // 'newest' | 'oldest' | 'priority' | 'dueDate'
+
+        // Constants & Config
+        const STORAGE_KEY = 'nexttask_todos_v1';
+        
+        // Initial Mock Tasks (displayed if localStorage is empty)
+        const mockTasks = [
+            {
+                id: 'mock-1',
+                text: 'NextTaskにタスクを追加してみましょう！',
+                completed: false,
+                priority: 'high',
+                category: 'work',
+                dueDate: new Date(Date.now() + 86400000).toISOString().split('T')[0], // Tomorrow
+                createdAt: new Date(Date.now() - 3600000).toISOString()
+            },
+            {
+                id: 'mock-2',
+                text: '完了ボタンを押してタスクをチェックする',
+                completed: true,
+                priority: 'medium',
+                category: 'personal',
+                dueDate: '',
+                createdAt: new Date(Date.now() - 7200000).toISOString()
+            },
+            {
+                id: 'mock-3',
+                text: '優先度（高・中・低）を活用してみる',
+                completed: false,
+                priority: 'low',
+                category: 'other',
+                dueDate: '',
+                createdAt: new Date(Date.now() - 10800000).toISOString()
+            }
+        ];
+
+        // App Initiation on Load
+        window.addEventListener('load', () => {
+            initTheme();
+            loadTasks();
+            render();
+            setupMinDate();
+        });
+
+        // Set up the theme toggler
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && systemPrefersDark)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+
+            document.getElementById('themeToggle').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.contains('dark');
+                if (isDark) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('theme', 'light');
+                    showToast('💡 ライトモードに切り替えました');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('theme', 'dark');
+                    showToast('🌙 ダークモードに切り替えました');
+                }
+            });
+        }
+
+        // Set modern input constraints (minimizing errors on date picker)
+        function setupMinDate() {
+            const dateInput = document.getElementById('dueDateInput');
+            if (dateInput) {
+                const today = new Date().toISOString().split('T')[0];
+                dateInput.min = today;
+            }
+        }
+
+        // Interactive Toast Utility
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-3 px-4 py-3 bg-white dark:bg-slate-800 border-l-4 rounded-r-xl shadow-lg border-slate-200 dark:border-slate-700 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0 text-sm md:text-base text-slate-700 dark:text-slate-200`;
+            
+            // Adjust styling based on toast level
+            if (type === 'success') {
+                toast.classList.add('border-brand-500');
+            } else if (type === 'danger') {
+                toast.classList.add('border-red-500');
+            } else if (type === 'info') {
+                toast.classList.add('border-blue-500');
+            }
+
+            toast.innerHTML = `
+                <span class="flex-grow">${message}</span>
+                <button class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" onclick="this.parentElement.remove()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 50);
+
+            // Automatically dismiss toast after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        // Load task data from localstorage
+        function loadTasks() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    tasks = JSON.parse(raw);
+                } else {
+                    // Set default mock tasks on first ever launch
+                    tasks = [...mockTasks];
+                    saveTasks();
+                }
+            } catch (e) {
+                console.error("データの読み込みに失敗しました", e);
+                tasks = [];
+            }
+        }
+
+        // Save current tasks to LocalStorage
+        function saveTasks() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+            } catch (e) {
+                console.error("データの保存に失敗しました", e);
+                showToast("⚠️ 空き領域が不足しているため、ブラウザに保存できませんでした", "danger");
+            }
+        }
+
+        // Task CRUD - Create
+        function addTaskFromUI() {
+            const taskInput = document.getElementById('taskInput');
+            const prioritySelect = document.getElementById('prioritySelect');
+            const categorySelect = document.getElementById('categorySelect');
+            const dueDateInput = document.getElementById('dueDateInput');
+
+            const text = taskInput.value.trim();
+            if (!text) {
+                showToast("📝 タスク内容を入力してください", "info");
+                return;
+            }
+
+            const newTask = {
+                id: 'task-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                text: text,
+                completed: false,
+                priority: prioritySelect.value,
+                category: categorySelect.value,
+                dueDate: dueDateInput.value,
+                createdAt: new Date().toISOString()
+            };
+
+            tasks.push(newTask);
+            saveTasks();
+            
+            // UI Reset
+            taskInput.value = '';
+            dueDateInput.value = '';
+            prioritySelect.value = 'medium';
+            categorySelect.value = 'work';
+
+            render();
+            showToast("✨ タスクを追加しました！");
+        }
+
+        // Task CRUD - Toggle completion state
+        function toggleTaskComplete(id) {
+            const index = tasks.findIndex(t => t.id === id);
+            if (index !== -1) {
+                tasks[index].completed = !tasks[index].completed;
+                saveTasks();
+                render();
+                
+                if (tasks[index].completed) {
+                    showToast("🎉 タスクを完了しました！ お疲れ様です！");
+                }
+            }
+        }
+
+        // Task CRUD - Delete specific task
+        function deleteTask(id) {
+            const index = tasks.findIndex(t => t.id === id);
+            if (index !== -1) {
+                const deletedName = tasks[index].text;
+                tasks.splice(index, 1);
+                saveTasks();
+                render();
+                showToast(`🗑️ 「${deletedName.length > 10 ? deletedName.substring(0, 10) + '...' : deletedName}」を削除しました`);
+            }
+        }
+
+        // Map configurations for Priority & Categories
+        const priorityLabels = {
+            low: { text: '低', css: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-900/40' },
+            medium: { text: '中', css: 'bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200/50 dark:border-amber-900/40' },
+            high: { text: '高', css: 'bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400 border border-rose-200/50 dark:border-rose-900/40' }
+        };
+
+        const categoryLabels = {
+            work: { text: '💼 仕事/学業', css: 'text-sky-600 dark:text-sky-400' },
+            personal: { text: '🏠 プライベート', css: 'text-violet-600 dark:text-violet-400' },
+            shopping: { text: '🛒 買い物', css: 'text-pink-600 dark:text-pink-400' },
+            other: { text: '📝 その他', css: 'text-slate-600 dark:text-slate-400' }
+        };
+
+        // Render functions - Builds the task list from local state
+        function render() {
+            const taskContainer = document.getElementById('taskListContainer');
+            const emptyState = document.getElementById('emptyState');
+            
+            // 1. Process tasks by active filter
+            let filteredTasks = tasks.filter(task => {
+                if (currentFilter === 'pending') return !task.completed;
+                if (currentFilter === 'completed') return task.completed;
+                return true;
+            });
+
+            // 2. Process tasks by sorting mechanism
+            filteredTasks.sort((a, b) => {
+                if (currentSort === 'newest') {
+                    return new Date(b.createdAt) - new Date(a.createdAt);
+                }
+                if (currentSort === 'oldest') {
+                    return new Date(a.createdAt) - new Date(b.createdAt);
+                }
+                if (currentSort === 'priority') {
+                    const weight = { high: 3, medium: 2, low: 1 };
+                    return weight[b.priority] - weight[a.priority];
+                }
+                if (currentSort === 'dueDate') {
+                    // Tasks without a date get sent to the bottom
+                    if (!a.dueDate) return 1;
+                    if (!b.dueDate) return -1;
+                    return new Date(a.dueDate) - new Date(b.dueDate);
+                }
+                return 0;
+            });
+
+            // Toggle empty state UI view
+            if (filteredTasks.length === 0) {
+                taskContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+
+                // Build modern grid structure dynamically
+                taskContainer.innerHTML = filteredTasks.map(task => {
+                    const isCompleted = task.completed;
+                    const priorityObj = priorityLabels[task.priority] || priorityLabels.medium;
+                    const catObj = categoryLabels[task.category] || categoryLabels.other;
+                    const displayDate = task.dueDate ? formatDate(task.dueDate) : null;
+                    const isOverdue = task.dueDate && !isCompleted && new Date(task.dueDate) < new Date().setHours(0,0,0,0);
+
+                    return `
+                        <div class="task-card flex items-start justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-slate-800 border ${isCompleted ? 'border-slate-100 dark:border-slate-800 opacity-65' : 'border-slate-150 dark:border-slate-700/60'} shadow-sm transition-all hover:shadow-md ${isCompleted ? 'completed' : ''}" data-id="${task.id}">
+                            
+                            <!-- Checkbox and Text Content -->
+                            <div class="flex items-start gap-3.5 flex-1 min-w-0">
+                                <!-- Customized Checkbox Button -->
+                                <button onclick="toggleTaskComplete('${task.id}')" class="mt-0.5 flex-shrink-0 w-6 h-6 rounded-lg border-2 ${isCompleted ? 'bg-brand-500 border-brand-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-brand-500'} flex items-center justify-center transition-all focus:outline-none" aria-label="タスクの完了状態を切り替える">
+                                    <i class="fa-solid fa-check text-xs transition-opacity duration-200 ${isCompleted ? 'opacity-100' : 'opacity-0'}"></i>
+                                </button>
+
+                                <div class="flex-grow space-y-1.5 min-w-0">
+                                    <!-- Task Main Text -->
+                                    <p onclick="toggleTaskComplete('${task.id}')" class="strike-through text-sm md:text-base font-medium break-words cursor-pointer text-slate-700 dark:text-slate-200 ${isCompleted ? 'line-through text-slate-400 dark:text-slate-500' : ''}">
+                                        ${escapeHTML(task.text)}
+                                    </p>
+                                    
+                                    <!-- Badges & Information Tray -->
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <!-- Category label -->
+                                        <span class="font-semibold ${catObj.css}">
+                                            ${catObj.text}
+                                        </span>
+                                        
+                                        <!-- Dot Divider -->
+                                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                                        
+                                        <!-- Priority Badge -->
+                                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-md tracking-wider ${priorityObj.css}">
+                                            ${priorityObj.text}
+                                        </span>
+
+                                        <!-- Optional Due Date indicator -->
+                                        ${displayDate ? `
+                                            <span class="text-slate-300 dark:text-slate-600">•</span>
+                                            <span class="flex items-center gap-1 font-semibold ${isOverdue ? 'text-red-500 dark:text-red-400 animate-pulse' : 'text-slate-500 dark:text-slate-400'}">
+                                                <i class="fa-solid fa-calendar-day text-[10px]"></i>
+                                                ${displayDate}${isOverdue ? ' (期限切れ)' : ''}
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Deletion / Actions buttons -->
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="deleteTask('${task.id}')" class="p-2 text-slate-400 hover:text-red-500 dark:text-slate-500 dark:hover:text-red-400 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 transition-all active:scale-90" title="タスクを削除">
+                                    <i class="fa-solid fa-trash-can text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Update bottom / top statistics dashboards
+            updateStats();
+        }
+
+        // Formating human readable dates (Ex: 2026-07-03 -> 7月3日(金))
+        function formatDate(dateStr) {
+            try {
+                const date = new Date(dateStr);
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+                const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
+                const dayOfWeek = weekDays[date.getDay()];
+                return `${month}月${day}日(${dayOfWeek})`;
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
+        // Sanitizing User Inputs against XSS Attacks
+        function escapeHTML(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Update Dashboard Data metrics
+        function updateStats() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('completedCount').textContent = completed;
+            document.getElementById('progressPercentage').textContent = percent + '%';
+            
+            // Animating the dashboard progress indicators
+            const progressBar = document.getElementById('progressBar');
+            if (progressBar) {
+                progressBar.style.width = percent + '%';
+            }
+        }
+
+        // Handle Filter Button States
+        function changeFilter(filterType) {
+            currentFilter = filterType;
+            
+            // Loop and toggle active classes
+            document.querySelectorAll('.filter-tab').forEach(tab => {
+                tab.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-800', 'dark:text-white', 'shadow-sm');
+                tab.classList.add('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200');
+            });
+
+            const activeTab = document.getElementById(`filter-${filterType}`);
+            if (activeTab) {
+                activeTab.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200');
+                activeTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-800', 'dark:text-white', 'shadow-sm');
+            }
+
+            render();
+        }
+
+        // Sort option triggers
+        function changeSort(sortValue) {
+            currentSort = sortValue;
+            render();
+        }
+
+        // Safe Modal operations
+        function showClearConfirmModal() {
+            const completedTasks = tasks.filter(t => t.completed);
+            if (completedTasks.length === 0) {
+                showToast("完了済みのタスクはありません", "info");
+                return;
+            }
+
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function confirmClearCompleted() {
+            const initialCount = tasks.length;
+            tasks = tasks.filter(t => !t.completed);
+            const deletedCount = initialCount - tasks.length;
+            
+            saveTasks();
+            render();
+            closeConfirmModal();
+            showToast(`🧹 完了済みの ${deletedCount} 件のタスクを削除しました`, 'danger');
+        }
+    </script>
+</body>
+</html>
